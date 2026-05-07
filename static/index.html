@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>QA Agent · Test Strategy & Test Cases</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">QA</div>
+        <div>
+          <h1>Test Strategy Agent</h1>
+          <p class="tagline">
+            Upload a use case document. Get a complete test strategy and
+            ready-to-run test cases.
+          </p>
+        </div>
+      </div>
+      <div id="provider-pill" class="pill" title="Active LLM backend">…</div>
+    </header>
+
+    <main>
+      <section class="card upload-card" id="upload-card">
+        <h2>1. Provide a use case document</h2>
+        <p class="muted">
+          Supported: <code>.pdf</code>, <code>.docx</code>, <code>.txt</code>,
+          <code>.md</code>. You can also paste text directly.
+        </p>
+
+        <form id="upload-form">
+          <label for="file" class="dropzone" id="dropzone">
+            <input type="file" id="file" name="file"
+                   accept=".pdf,.docx,.txt,.md,.markdown" />
+            <div class="dz-content">
+              <div class="dz-icon" aria-hidden="true">⬆︎</div>
+              <div class="dz-title" id="dz-title">
+                Drop a file here or click to browse
+              </div>
+              <div class="dz-sub" id="dz-sub">
+                PDF, DOCX, TXT, or Markdown · up to ~10 MB
+              </div>
+            </div>
+          </label>
+
+          <details class="paste-toggle">
+            <summary>Or paste use case text instead</summary>
+            <textarea id="paste-text" rows="8"
+              placeholder="Paste the use case / requirements document here..."></textarea>
+          </details>
+
+          <div class="actions">
+            <button type="submit" id="generate-btn" class="primary">
+              Generate Test Strategy & Cases
+            </button>
+            <button type="button" id="reset-btn" class="ghost">Reset</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="loading" class="card hidden">
+        <div class="spinner" aria-hidden="true"></div>
+        <div>
+          <div class="loading-title">Analysing the document…</div>
+          <div class="loading-sub" id="loading-sub">
+            Extracting requirements, drafting strategy, generating test cases.
+          </div>
+        </div>
+      </section>
+
+      <section id="error" class="card error hidden">
+        <strong>Something went wrong.</strong>
+        <div id="error-message"></div>
+      </section>
+
+      <section id="results" class="hidden">
+        <div class="results-header card">
+          <div>
+            <h2 id="result-title">Results</h2>
+            <p class="muted" id="result-meta"></p>
+          </div>
+          <div class="export-actions">
+            <button id="dl-md" class="ghost">Download Markdown</button>
+            <button id="dl-csv" class="ghost">Download CSV</button>
+            <button id="copy-json" class="ghost">Copy JSON</button>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-tab="strategy" role="tab">
+            Test Strategy
+          </button>
+          <button class="tab" data-tab="cases" role="tab">
+            Test Cases <span id="case-count" class="count">0</span>
+          </button>
+        </div>
+
+        <div id="tab-strategy" class="tab-panel"></div>
+        <div id="tab-cases" class="tab-panel hidden"></div>
+      </section>
+    </main>
+
+    <footer>
+      <span>
+        Built with FastAPI. Works offline with a deterministic fallback when
+        no LLM key is configured.
+      </span>
+    </footer>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>
