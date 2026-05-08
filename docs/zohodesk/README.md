@@ -60,16 +60,49 @@ The raw HTML for every fetched page is preserved under
 
 ## Test cases derived from these docs
 
-| Feature | Files | Cases |
-|---------|-------|-------|
-| **SLA** | [`test-cases/sla.xlsx`](test-cases/sla.xlsx), [`test-cases/sla.csv`](test-cases/sla.csv), [`test-cases/sla.md`](test-cases/sla.md) | 150 (CRUD, Validation, Permission, Profile, Execution, Looping, Edge) |
+A complete test-case workbook for every feature listed above lives under
+[`test-cases/`](test-cases/). Headline numbers:
 
-The workbooks are generated from a Python source-of-truth file
-([`test-cases/_build_sla.py`](test-cases/_build_sla.py)) so they can be
-regenerated cleanly when the underlying API spec changes:
+| Feature | Cases | Excel | CSV |
+|---------|------:|-------|-----|
+| SLA | 150 | [`sla.xlsx`](test-cases/sla.xlsx) | [`sla.csv`](test-cases/sla.csv) |
+| Workflows | 127 | [`wf.xlsx`](test-cases/wf.xlsx) | [`wf.csv`](test-cases/wf.csv) |
+| Assignment Rules | 64 | [`ar.xlsx`](test-cases/ar.xlsx) | [`ar.csv`](test-cases/ar.csv) |
+| Blueprint | 48 | [`bp.xlsx`](test-cases/bp.xlsx) | [`bp.csv`](test-cases/bp.csv) |
+| Macros | 42 | [`mac.xlsx`](test-cases/mac.xlsx) | [`mac.csv`](test-cases/mac.csv) |
+| Supervisor Rules | 36 | [`sup.xlsx`](test-cases/sup.xlsx) | [`sup.csv`](test-cases/sup.csv) |
+| Support Plans | 33 | [`sp.xlsx`](test-cases/sp.xlsx) | [`sp.csv`](test-cases/sp.csv) |
+| Schedules | 29 | [`sch.xlsx`](test-cases/sch.xlsx) | [`sch.csv`](test-cases/sch.csv) |
+| Skills | 43 | [`sk.xlsx`](test-cases/sk.xlsx) | [`sk.csv`](test-cases/sk.csv) |
+| Email Templates | 35 | [`et.xlsx`](test-cases/et.xlsx) | [`et.csv`](test-cases/et.csv) |
+| Business Hours | 33 | [`bh.xlsx`](test-cases/bh.xlsx) | [`bh.csv`](test-cases/bh.csv) |
+| Holiday Lists | 26 | [`hl.xlsx`](test-cases/hl.xlsx) | [`hl.csv`](test-cases/hl.csv) |
+| Audit Log | 35 | [`al.xlsx`](test-cases/al.xlsx) | [`al.csv`](test-cases/al.csv) |
+| API (cross-cutting) | 43 | [`api.xlsx`](test-cases/api.xlsx) | [`api.csv`](test-cases/api.csv) |
+| **Total** | **744** | | |
+
+Plus a single consolidated workbook with every feature on its own sheet
+plus a `Combined` sheet of all 744 rows:
+[`test-cases/all-features.xlsx`](test-cases/all-features.xlsx).
+
+See [`test-cases/README.md`](test-cases/README.md) for the workbook
+schema and the cross-feature looping notes (mirrors of TC-001..TC-037
+chaining matrix).
+
+The workbooks are generated from per-feature Python source-of-truth
+files using a shared writer
+([`test-cases/_common.py`](test-cases/_common.py)). To regenerate every
+workbook:
 
 ```bash
-python3 docs/zohodesk/test-cases/_build_sla.py
+python3 docs/zohodesk/test-cases/_build_all.py
+python3 docs/zohodesk/test-cases/_build_all_in_one.py
+```
+
+Or just one feature:
+
+```bash
+python3 docs/zohodesk/test-cases/_build_<feature>.py
 ```
 
 ## How to use these docs with the Test Strategy Agent

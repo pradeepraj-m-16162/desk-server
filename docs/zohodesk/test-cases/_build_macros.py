@@ -1,0 +1,213 @@
+"""Macros test-case builder."""
+from __future__ import annotations
+
+import pathlib
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from _common import TC, steps, build  # noqa: E402
+
+DOC = "../features/05-macros.md"
+DOC_API = "../features/18-api.md"
+
+PRE_ADMIN = "Admin OAuth token; orgId set; dept exists; agents A1,A2; email template; tag list."
+PRE_AGENT = "Agent profile token; macro 'Apply Standard Triage' visible."
+PRE_TKT = "Tickets exist matching the macro's criteria."
+
+CASES: list[TC] = []
+
+CASES += [
+    TC("CRUD-Create", "Create macro with single Field Update action",
+       "Positive", "S", "P0", PRE_ADMIN,
+       steps("POST macro with one Field Update action."),
+       "201; visible in setup.", "POST /api/v1/macros", "Desk.macros.CREATE", DOC),
+    TC("CRUD-Create", "Macro with composite action set",
+       "Positive", "M", "P0", PRE_ADMIN,
+       steps("Macro: Field Update + Send Email + Add Tag + Assign + Add Comment + CF."),
+       "Persisted in declared order.", "POST /api/v1/macros", "Desk.macros.CREATE", DOC),
+    TC("CRUD-Create", "Macro with no actions",
+       "Negative", "S", "P0", PRE_ADMIN,
+       steps("POST macro with actions=[]."), "400.", "POST /api/v1/macros", "Desk.macros.CREATE", DOC),
+    TC("CRUD-Create", "Macro with criteria",
+       "Positive", "S", "P1", PRE_ADMIN,
+       steps("POST macro criteria 'priority=High'."),
+       "Persisted; only offered on matching tickets.",
+       "POST /api/v1/macros", "Desk.macros.CREATE", DOC),
+    TC("CRUD-Create", "Duplicate macro name in dept",
+       "Negative", "S", "P1", PRE_ADMIN,
+       steps("POST duplicate name."), "400 DUPLICATE_DATA.",
+       "POST /api/v1/macros", "Desk.macros.CREATE", DOC),
+    TC("CRUD-Read", "Get macro by id",
+       "Positive", "S", "P0", PRE_ADMIN,
+       steps("GET /api/v1/macros/{id}."), "200.",
+       "GET /api/v1/macros/{id}", "Desk.macros.READ", DOC),
+    TC("CRUD-Read", "List macros",
+       "Positive", "S", "P0", PRE_ADMIN,
+       steps("GET /api/v1/macros?departmentId=X."), "200 list.",
+       "GET /api/v1/macros", "Desk.macros.READ", DOC),
+    TC("CRUD-Update", "PATCH macro actions",
+       "Positive", "S", "P0", PRE_ADMIN,
+       steps("PATCH actions[]."), "200.",
+       "PATCH /api/v1/macros/{id}", "Desk.macros.UPDATE", DOC),
+    TC("CRUD-Update", "Toggle macro isActive",
+       "Positive", "S", "P1", PRE_ADMIN,
+       steps("PATCH isActive=false."), "Inactive macros not offered to agents.",
+       "PATCH /api/v1/macros/{id}", "Desk.macros.UPDATE", DOC),
+    TC("CRUD-Delete", "Delete macro",
+       "Positive", "S", "P0", PRE_ADMIN,
+       steps("DELETE /api/v1/macros/{id}."), "204.",
+       "DELETE /api/v1/macros/{id}", "Desk.macros.DELETE", DOC),
+    TC("CRUD-Delete", "Delete non-existent",
+       "Negative", "S", "P2", PRE_ADMIN,
+       steps("DELETE /api/v1/macros/9999."), "404.",
+       "DELETE /api/v1/macros/{id}", "Desk.macros.DELETE", DOC),
+]
+
+# Apply ---------------------------------------------------------------------
+CASES += [
+    TC("Apply", "Apply macro on a single ticket - happy path",
+       "Positive", "S", "P0", PRE_AGENT,
+       steps("Open ticket matching macro criteria; click 'Apply Macro'."),
+       "All actions execute in order; ticket reflects each side effect.",
+       "POST /api/v1/tickets/{id}/applyMacro", "Desk.tickets.UPDATE", DOC),
+    TC("Apply", "Apply macro on non-matching ticket",
+       "Negative", "S", "P1", PRE_AGENT,
+       steps("Open ticket NOT matching criteria; try to apply."),
+       "Macro NOT offered in UI; API returns 400 'criteria not met'.",
+       "POST /api/v1/tickets/{id}/applyMacro", "Desk.tickets.UPDATE", DOC),
+    TC("Apply", "Bulk apply macro on 5 selected tickets",
+       "Positive", "M", "P0", PRE_AGENT,
+       steps("Select 5 matching tickets in list; bulk Apply."),
+       "All 5 updated; partial-success reported per ticket.",
+       "POST /api/v1/tickets/applyMacro", "Desk.tickets.UPDATE", DOC),
+    TC("Apply", "Bulk apply with mixed match - partial success",
+       "Negative", "M", "P0", PRE_AGENT,
+       steps("Select 5 tickets where 3 match; bulk apply."),
+       "3 succeed, 2 fail with reason; UI summary shows counts.",
+       "POST /api/v1/tickets/applyMacro", "Desk.tickets.UPDATE", DOC),
+    TC("Apply", "Apply macro action - failing Send Email skips remaining or aborts?",
+       "Negative", "M", "P1", PRE_AGENT,
+       steps("Force Send Email failure (e.g. delete template)."),
+       "Per spec: action either retries, is skipped (logged), or aborts subsequent actions. Document and assert.",
+       "POST /api/v1/tickets/{id}/applyMacro", "Desk.tickets.UPDATE", DOC),
+    TC("Apply", "Apply macro - audit log records executor",
+       "Positive", "S", "P0", PRE_AGENT,
+       steps("Apply macro; check Audit Log."),
+       "Entry shows agent id and macro id.", "", "", DOC),
+    TC("Apply", "Apply macro - transitions ownership to Agent A1",
+       "Positive", "S", "P0", PRE_AGENT,
+       steps("Macro action: Assign to A1."),
+       "ownerId=A1 after apply.", "", "", DOC),
+    TC("Apply", "Apply macro - placeholder resolution in Send Email",
+       "Positive", "S", "P0", PRE_AGENT,
+       steps("Email template uses ${Tickets.subject}; apply macro."),
+       "Sent email subject contains the actual ticket subject.",
+       "", "", DOC),
+    TC("Apply", "Apply macro - private comment respects agent permissions",
+       "Positive", "S", "P1", PRE_AGENT,
+       steps("Macro adds private comment; apply as agent without 'Add Private Comment'."),
+       "Either action skipped with notice, or 403 returned. Document.",
+       "POST /api/v1/tickets/{id}/applyMacro", "Desk.tickets.UPDATE", DOC),
+    TC("Apply", "Apply macro - ticket already closed",
+       "Negative", "S", "P1", PRE_AGENT,
+       steps("Apply macro on a Closed ticket whose criteria still match."),
+       "Either allowed (with side effects), or blocked. Document.",
+       "POST /api/v1/tickets/{id}/applyMacro", "Desk.tickets.UPDATE", DOC),
+]
+
+# Looping with other automations -------------------------------------------
+CASES += [
+    TC("Looping", "Macro Alert + WF EDIT FU (TC-018)",
+       "Positive", "M", "P1", PRE_TKT,
+       steps("Mirror TC-018."), "WF does NOT fire.", "", "", DOC),
+    TC("Looping", "Macro FU + WF EDIT FU (TC-019)",
+       "Positive", "M", "P1", PRE_TKT,
+       steps("Mirror TC-019."), "WF does NOT fire.", "", "", DOC),
+    TC("Looping", "Macro Tasks + WF EDIT FU (TC-020)",
+       "Positive", "M", "P2", PRE_TKT,
+       steps("Mirror TC-020."), "WF does NOT fire.", "", "", DOC),
+    TC("Looping", "Macro Move-Department + dest dept WF on CREATE (TC-021)",
+       "Positive", "M", "P0", PRE_TKT,
+       steps("Mirror TC-021."), "Dest dept WF DOES fire.", "", "", DOC),
+    TC("Looping", "Macro action: Send Email Reply -> SLA response timer",
+       "Positive", "M", "P0", PRE_TKT,
+       steps("Apply macro that sends first agent reply."),
+       "responseDueDate satisfied; isResponseOverdue stays false.", "", "", DOC),
+    TC("Looping", "Macro field update on SLA criteria field -> SLA re-eval",
+       "Positive", "M", "P1", PRE_TKT,
+       steps("Macro sets priority=High; SLA criteria 'priority=High'."),
+       "SLA re-binds the ticket if events include EDIT.", "", "", DOC),
+]
+
+# Permission / Profile / Validation / Edge ----------------------------------
+CASES += [
+    TC("Permission", "Apply macro without tickets.UPDATE",
+       "Negative", "S", "P0", "Token tickets.READ only.",
+       steps("Apply macro."), "401/403.",
+       "POST /api/v1/tickets/{id}/applyMacro", "Desk.tickets.READ", DOC),
+    TC("Permission", "Light Agent cannot apply macro",
+       "Negative", "S", "P0", "Light Agent token.",
+       steps("Apply macro."), "403.",
+       "POST /api/v1/tickets/{id}/applyMacro", "Desk.tickets.UPDATE", DOC),
+    TC("Permission", "POST /macros without macros.CREATE",
+       "Negative", "S", "P0", "Token READ only.",
+       steps("POST /api/v1/macros."), "401/403.",
+       "POST /api/v1/macros", "Desk.macros.READ", DOC),
+    TC("Permission", "Cross-tenant id",
+       "Negative", "S", "P0", PRE_ADMIN,
+       steps("Auth Org A; access macro id Org B."), "404.",
+       "GET /api/v1/macros/{id}", "Desk.macros.READ", DOC),
+    TC("Profile", "Custom profile - 'Manage Macros' permission",
+       "Positive", "S", "P0", "Custom profile.",
+       steps("Open Macros setup."), "CRUD allowed.", "", "", DOC),
+    TC("Profile", "Custom profile w/o 'Manage Macros'",
+       "Negative", "S", "P1", "Custom profile.",
+       steps("Open Macros setup."), "Read-only/hidden.", "", "", DOC),
+    TC("Profile", "Sharing scope: macro shared to specific role only",
+       "Positive", "S", "P1", "Admin profile.",
+       steps("Configure macro sharing to Role X only; login as Role Y agent."),
+       "Macro NOT visible in apply menu for Role Y.", "", "", DOC),
+    TC("Validation", "Action: Field Update on read-only system field",
+       "Negative", "S", "P0", PRE_ADMIN,
+       steps("POST macro action: Field Update on createdTime."),
+       "400 INVALID_DATA.", "POST /api/v1/macros", "Desk.macros.CREATE", DOC),
+    TC("Validation", "Send Email with cross-dept template",
+       "Negative", "S", "P1", PRE_ADMIN,
+       steps("POST macro Send Email with template id from another dept."),
+       "400 INVALID_DATA.", "POST /api/v1/macros", "Desk.macros.CREATE", DOC),
+    TC("Validation", "Add Tag with non-existent tag",
+       "Positive", "S", "P2", PRE_ADMIN,
+       steps("POST macro Add Tag 'never-seen'."),
+       "Either auto-creates tag or rejects per org tag-creation policy. Document.",
+       "POST /api/v1/macros", "Desk.macros.CREATE", DOC),
+    TC("Validation", "Macro name 200/201 boundary",
+       "Boundary", "S", "P2", PRE_ADMIN,
+       steps("Name=200 chars then 201."), "200 OK; 201 -> 400.",
+       "POST /api/v1/macros", "Desk.macros.CREATE", DOC),
+    TC("Edge", "Apply macro - concurrent on same ticket",
+       "Negative", "M", "P1", PRE_AGENT,
+       steps("Two agents apply different macros on same ticket simultaneously."),
+       "Last-writer-wins for each field; activity history preserves both.",
+       "POST /api/v1/tickets/{id}/applyMacro", "Desk.tickets.UPDATE", DOC),
+    TC("Edge", "Apply macro on 100-ticket selection",
+       "Boundary", "L", "P1", PRE_AGENT,
+       steps("Bulk apply on 100 tickets."), "Operation paginated/queued; per-ticket result reported.",
+       "POST /api/v1/tickets/applyMacro", "Desk.tickets.UPDATE", DOC),
+    TC("Edge", "i18n macro name CJK",
+       "Positive", "S", "P2", PRE_ADMIN,
+       steps("Name='マクロ 通常対応'."), "Round-trip OK.",
+       "POST /api/v1/macros", "Desk.macros.CREATE", DOC),
+    TC("Edge", "Audit Log captures macro CRUD + applications",
+       "Positive", "S", "P0", "Admin profile.",
+       steps("Run create/edit/delete + several applies; check audit log."),
+       "Each action recorded with actor.", "", "", DOC),
+]
+
+
+def main() -> int:
+    out = pathlib.Path(__file__).resolve().parent
+    build("MAC", "Macros", CASES, out)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
