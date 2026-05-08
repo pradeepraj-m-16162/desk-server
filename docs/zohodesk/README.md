@@ -33,6 +33,7 @@ Strategy Agent in this repo.
 | 4 | [features/04-blueprint.md](features/04-blueprint.md) | **Blueprint** | Verbatim (`blueprint.html`) |
 | 5 | [features/05-macros.md](features/05-macros.md) | **Macros** | Brief + canonical link |
 | 6 | [features/06-sla.md](features/06-sla.md) | **Service Level Agreement (SLA)** | Brief + canonical link |
+| 6a | [features/06a-sla-api-spec.md](features/06a-sla-api-spec.md) | SLA REST API contract (internal) | Captured from team-supplied spec |
 | 7 | [features/07-supervisor-rules.md](features/07-supervisor-rules.md) | **Supervisor Rules** | Brief + canonical link |
 | 8 | [features/08-support-plans.md](features/08-support-plans.md) | **Support Plans** | Verbatim (`support-plans.html`) |
 | 9 | [features/09-schedules.md](features/09-schedules.md) | **Schedules** | Brief + canonical link |
@@ -56,6 +57,20 @@ python3 docs/zohodesk/_fetch_api.py
 
 The raw HTML for every fetched page is preserved under
 `docs/zohodesk/raw_html/` for diffing on later refreshes.
+
+## Test cases derived from these docs
+
+| Feature | Files | Cases |
+|---------|-------|-------|
+| **SLA** | [`test-cases/sla.xlsx`](test-cases/sla.xlsx), [`test-cases/sla.csv`](test-cases/sla.csv), [`test-cases/sla.md`](test-cases/sla.md) | 150 (CRUD, Validation, Permission, Profile, Execution, Looping, Edge) |
+
+The workbooks are generated from a Python source-of-truth file
+([`test-cases/_build_sla.py`](test-cases/_build_sla.py)) so they can be
+regenerated cleanly when the underlying API spec changes:
+
+```bash
+python3 docs/zohodesk/test-cases/_build_sla.py
+```
 
 ## How to use these docs with the Test Strategy Agent
 
